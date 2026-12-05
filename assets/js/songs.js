@@ -2132,8 +2132,7 @@ const songsDatabase = [
         melodyType: "empowering",
         tempo: "medium",
         vocalStyle: "powerful"
-    }
-],
+    },
 
     // ===== MORE 2023-2026 HITS =====
     {

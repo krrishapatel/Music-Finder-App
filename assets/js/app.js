@@ -215,7 +215,8 @@ class SongSearchApp {
         // Update section title
         const resultsTitle = this.resultsSection.querySelector('h2');
         const resultType = isAudioSearch ? 'audio match' : 'result';
-        resultsTitle.textContent = `🔍 Found ${results.length} ${resultType}${results.length !== 1 ? 'es' : ''} for ${searchQuery}`;
+        const plural = isAudioSearch ? 'es' : 's';
+        resultsTitle.textContent = `${results.length} ${resultType}${results.length !== 1 ? plural : ''} for ${searchQuery}`;
 
         // Create result cards
         for (const song of results) {
@@ -241,7 +242,7 @@ class SongSearchApp {
         // Add confidence score for audio searches
         const confidenceHTML = isAudioSearch ?
             `<div class="confidence-score">
-                <span class="confidence-label">🎵 Match: ${song.audioConfidence}%</span>
+                <span class="confidence-label">Match ${song.audioConfidence}%</span>
                 <div class="confidence-bar">
                     <div class="confidence-fill" style="width: ${song.audioConfidence}%"></div>
                 </div>
@@ -268,9 +269,9 @@ class SongSearchApp {
             </div>
 
             <div class="song-actions">
-                <button class="action-btn" onclick="app.playSong('${song.title}')">▶️ Play</button>
-                <button class="action-btn" onclick="app.saveSong(${song.id})">💾 Save</button>
-                <button class="action-btn" onclick="app.shareSong(${song.id})">📤 Share</button>
+                <button class="action-btn" onclick="app.playSong('${song.title}')">Play</button>
+                <button class="action-btn" onclick="app.saveSong(${song.id})">Save</button>
+                <button class="action-btn" onclick="app.shareSong(${song.id})">Share</button>
             </div>
         `;
 
@@ -285,8 +286,8 @@ class SongSearchApp {
             <h3>😔 No songs found</h3>
             <p>We couldn't find any songs matching "${searchQuery}".</p>
             <div class="song-actions">
-                <button class="action-btn" onclick="app.showSuggestions()">💡 Get Suggestions</button>
-                <button class="action-btn" onclick="app.tryDifferentSearch()">🔄 Try Different Search</button>
+                <button class="action-btn" onclick="app.showSuggestions()">Get suggestions</button>
+                <button class="action-btn" onclick="app.tryDifferentSearch()">Try a different search</button>
             </div>
         `;
 

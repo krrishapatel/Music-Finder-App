@@ -7,13 +7,14 @@
     <meta name="description" content="Can't remember that song stuck in your head? Search by lyrics, description, or hum it!">
     <link rel="stylesheet" href="assets/css/styles.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/theme.css">
 </head>
 <body>
     <!-- Header Section -->
     <header class="header">
         <div class="container">
-            <h1 class="site-title">🎵 Song Stuck in My Head</h1>
-            <p class="site-subtitle">Finally find that tune you can't stop humming!</p>
+            <h1 class="site-title">Song Stuck in My Head</h1>
+            <p class="site-subtitle">Type a lyric, describe it, or hum it. 170 songs across pop, rock, Bollywood and K-pop.</p>
         </div>
     </header>
 
@@ -27,7 +28,7 @@
                 <!-- Method 1: Lyrics Search -->
                 <div class="search-method" id="lyrics-method">
                     <div class="method-header">
-                        <h3>📝 Search by Lyrics</h3>
+                        <h3>Lyrics</h3>
                         <p>Enter any words or phrases you remember</p>
                     </div>
                     <div class="method-content">
@@ -36,14 +37,14 @@
                             placeholder="Enter lyrics like: 'don't stop believing' or 'twinkle twinkle little star'"
                             rows="4"
                         ></textarea>
-                        <button id="lyrics-search-btn" class="search-btn">Search Lyrics</button>
+                        <button id="lyrics-search-btn" class="search-btn">Search</button>
                     </div>
                 </div>
 
                 <!-- Method 2: Description Search -->
                 <div class="search-method" id="description-method">
                     <div class="method-header">
-                        <h3>🧠 Describe the Song</h3>
+                        <h3>Describe it</h3>
                         <p>Tell us what you remember about it</p>
                     </div>
                     <div class="method-content">
@@ -52,29 +53,29 @@
                             placeholder="Example: '80s rock song with electric guitar, male vocalist, lyrics about breaking free'"
                             rows="4"
                         ></textarea>
-                        <button id="description-search-btn" class="search-btn">Search Description</button>
+                        <button id="description-search-btn" class="search-btn">Search</button>
                     </div>
                 </div>
 
                 <!-- Method 3: Audio Search -->
                 <div class="search-method" id="audio-method">
                     <div class="method-header">
-                        <h3>🎤 Hum or Sing</h3>
+                        <h3>Hum it</h3>
                         <p>Record yourself humming the melody</p>
                     </div>
                     <div class="method-content">
                         <div id="audio-recorder" class="audio-recorder">
                             <div id="audio-status" class="audio-status">
-                                <div class="microphone-icon">🎤</div>
+                                <div class="microphone-icon"></div>
                                 <p>Click "Start Recording" to hum or sing your song</p>
                             </div>
 
                             <div id="recording-controls" class="recording-controls">
                                 <button id="start-recording-btn" class="record-btn start-btn">
-                                    🔴 Start Recording
+                                    Start recording
                                 </button>
                                 <button id="stop-recording-btn" class="record-btn stop-btn" disabled>
-                                    ⏹️ Stop Recording
+                                    Stop
                                 </button>
                             </div>
 
@@ -102,7 +103,7 @@
 
             <!-- Search Results -->
             <div id="results-section" class="results-section hidden">
-                <h2>🔍 Search Results</h2>
+                <h2>Results</h2>
                 <div id="results-container" class="results-container">
                     <!-- Results will be inserted here by JavaScript -->
                 </div>
@@ -119,7 +120,7 @@
     <!-- Footer -->
     <footer class="footer">
         <div class="container">
-            <p>&copy; 2024 Song Stuck in My Head - Made with ❤️ for music lovers</p>
+            <p>Song Stuck in My Head</p>
             <div class="footer-links">
                 <a href="#">About</a>
                 <a href="#">Privacy</a>
