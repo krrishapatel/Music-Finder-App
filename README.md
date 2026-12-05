@@ -1,6 +1,6 @@
 # Song Stuck in My Head
 
-A small website for finding a song you can't name. You can search by a line of lyrics, describe the song (mood, era, genre, artist), or hum into the microphone. Plain HTML, CSS and JavaScript, no build step.
+A small website for finding a song you can't name. You can search by a line of lyrics, describe the song (mood, era, genre, artist), or sing a line into the microphone. Plain HTML, CSS and JavaScript, no build step.
 
 ## Run it
 
@@ -12,11 +12,12 @@ Then open http://localhost:8000.
 
 ## How the search works
 
-The song list lives in `assets/js/songs.js`: 170 songs across pop, rock, Bollywood, K-pop and other genres, each with a lyric snippet, description, tags, and labels for melody type, tempo and vocal style.
+The song list lives in `assets/js/songs.js`: 96 songs across pop, rock, Bollywood, K-pop and other genres, each with a lyric snippet, description, tags, and labels for melody type, tempo and vocal style.
 
 - **Lyrics search** looks for your text inside each song's lyric snippet, title or artist.
 - **Description search** scores each song by how many of your words appear in its description (3 points), genre or tags (2 points), or title and artist (1 point), and sorts by score.
-- **Humming** records from the microphone with the Web Audio API and MediaRecorder, but the audio itself isn't analyzed. The match is simulated: the app picks a recording length, maps it to rough labels (shorter hums lean toward simple melodies and children's songs, longer ones toward ballads and rock), and returns the top 5 songs whose labels fit. Real audio fingerprinting would be the next step.
+- **Singing** uses the browser's speech recognition (Chrome and Safari) to turn a sung or spoken line into words, then runs the same lyric search on them. Humming with no words can't be matched yet; that needs real melody matching.
+- **Play** fetches a 30-second preview from the iTunes Search API and plays it in the page. Save keeps songs in local storage.
 
 ## Files
 

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Song Stuck in My Head - Find Your Mystery Song</title>
-    <meta name="description" content="Can't remember that song stuck in your head? Search by lyrics, description, or hum it!">
+    <meta name="description" content="Can't remember that song stuck in your head? Search by lyrics, a description, or sing a line.">
     <link rel="stylesheet" href="assets/css/styles.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/theme.css">
@@ -14,7 +14,7 @@
     <header class="header">
         <div class="container">
             <h1 class="site-title">Song Stuck in My Head</h1>
-            <p class="site-subtitle">Type a lyric, describe it, or hum it. 170 songs across pop, rock, Bollywood and K-pop.</p>
+            <p class="site-subtitle">Type a lyric, describe it, or sing a line. <span id="song-count">96</span> songs across pop, rock, Bollywood and K-pop.</p>
         </div>
     </header>
 
@@ -57,44 +57,21 @@
                     </div>
                 </div>
 
-                <!-- Method 3: Audio Search -->
+                <!-- Method 3: Sing it -->
                 <div class="search-method" id="audio-method">
                     <div class="method-header">
-                        <h3>Hum it</h3>
-                        <p>Record yourself humming the melody</p>
+                        <h3>Sing it</h3>
+                        <p>Sing or say a line you remember</p>
                     </div>
                     <div class="method-content">
                         <div id="audio-recorder" class="audio-recorder">
-                            <div id="audio-status" class="audio-status">
+                            <div id="sing-status" class="audio-status">
                                 <div class="microphone-icon"></div>
-                                <p>Click "Start Recording" to hum or sing your song</p>
+                                <p id="sing-text">Press start, sing a line, then press stop</p>
                             </div>
-
                             <div id="recording-controls" class="recording-controls">
-                                <button id="start-recording-btn" class="record-btn start-btn">
-                                    Start recording
-                                </button>
-                                <button id="stop-recording-btn" class="record-btn stop-btn" disabled>
-                                    Stop
-                                </button>
-                            </div>
-
-                            <div id="audio-processing" class="audio-processing hidden">
-                                <div class="processing-animation">
-                                    <div class="wave-bar"></div>
-                                    <div class="wave-bar"></div>
-                                    <div class="wave-bar"></div>
-                                    <div class="wave-bar"></div>
-                                    <div class="wave-bar"></div>
-                                </div>
-                                <p>Analyzing your melody...</p>
-                                <div class="progress-bar">
-                                    <div class="progress-fill" id="progress-fill"></div>
-                                </div>
-                            </div>
-
-                            <div id="audio-results" class="audio-results hidden">
-                                <p class="audio-result-text">Found potential matches! Check results below.</p>
+                                <button id="start-recording-btn" class="record-btn start-btn">Start</button>
+                                <button id="stop-recording-btn" class="record-btn stop-btn" disabled>Stop</button>
                             </div>
                         </div>
                     </div>
@@ -108,12 +85,6 @@
                     <!-- Results will be inserted here by JavaScript -->
                 </div>
             </div>
-
-            <!-- Loading Indicator -->
-            <div id="loading" class="loading hidden">
-                <div class="spinner"></div>
-                <p>Searching through songs...</p>
-            </div>
         </div>
     </main>
 
@@ -121,11 +92,6 @@
     <footer class="footer">
         <div class="container">
             <p>Song Stuck in My Head</p>
-            <div class="footer-links">
-                <a href="#">About</a>
-                <a href="#">Privacy</a>
-                <a href="#">Contact</a>
-            </div>
         </div>
     </footer>
 

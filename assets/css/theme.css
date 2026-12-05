@@ -46,3 +46,17 @@ textarea:focus { outline: none !important; border-color: var(--accent) !importan
 .search-methods { margin-bottom: 0 !important; }
 .results-section { padding-top: 0 !important; }
 .audio-recorder > * { background: none !important; }
+/* Sing it: quiet status box that pulses while listening */
+.audio-status { min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; transition: border-color .2s ease, background .2s ease; }
+.microphone-icon { background: var(--line) !important; transition: background .2s ease; }
+.audio-status.is-listening { border-color: var(--accent) !important; border-style: solid !important; }
+.audio-status.is-listening .microphone-icon { background: #d65a4a !important; animation: ssimh-pulse 1.2s ease-in-out infinite !important; }
+.audio-status.is-listening p { color: var(--ink) !important; font-weight: 400 !important; }
+@keyframes ssimh-pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: .6; } }
+/* Result buttons */
+.action-btn { cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+.action-btn:hover { border-color: var(--ink) !important; }
+.action-btn.is-playing { background: var(--ink) !important; color: #fff !important; border-color: var(--ink) !important; }
+.action-btn.is-saved { color: var(--accent) !important; border-color: var(--accent) !important; }
+.empty-result { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
+.search-method::before, .search-btn::before, .audio-recorder::before, .song-result::before { display: none !important; }
