@@ -1,6 +1,6 @@
 # Song Stuck in My Head
 
-A small website for finding a song you can't name. You can search by a line of lyrics, describe the song (mood, era, genre, artist), or sing a line into the microphone. Plain HTML, CSS and JavaScript, no build step.
+A small website for finding a song you can't name. You can search by a line of lyrics, describe the song (mood, era, genre, artist), or sing a line into the microphone. Plain HTML, CSS and JavaScript modules, no build step. Because it uses ES modules, open it through a local server rather than as a file.
 
 ## Run it
 
@@ -12,7 +12,7 @@ Then open http://localhost:8000.
 
 ## How the search works
 
-The song list lives in `assets/js/songs.js`: 96 songs across pop, rock, Bollywood, K-pop and other genres, each with a lyric snippet, description, tags, and labels for melody type, tempo and vocal style.
+The song list lives in `src/songs.js`: 96 songs across pop, rock, Bollywood, K-pop and other genres, each with a lyric snippet, description, tags, and labels for melody type, tempo and vocal style.
 
 - **Lyrics search** looks for your text inside each song's lyric snippet, title or artist.
 - **Description search** scores each song by how many of your words appear in its description (3 points), genre or tags (2 points), or title and artist (1 point), and sorts by score.
@@ -24,8 +24,11 @@ The song list lives in `assets/js/songs.js`: 96 songs across pop, rock, Bollywoo
 ```
 index.html
 assets/css/styles.css
-assets/js/app.js          # Search, recording, results UI
-assets/js/songs.js        # Song data
+src/main.js               # Entry point, loaded as an ES module
+src/search.js             # Lyric and description search (pure functions)
+src/ui.js                 # Inputs, singing, result cards
+src/api.js                # iTunes preview and YouTube fallback
+src/songs.js              # Song data
 components/ui/            # responsive-hero-banner.tsx and demo.tsx, for a planned React version
 ```
 

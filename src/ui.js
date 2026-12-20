@@ -1,37 +1,18 @@
-// Song Stuck in My Head: search a small song list by lyric, by description,
-// or by singing a line out loud (the browser turns speech into words, then we
-// run the same lyric search on them).
+// Song Stuck in My Head: the page. Wires the inputs, the singing button and
+// the result cards to the search in search.js.
 
-// The source list has repeats; keep the first copy of each song.
-const songs = (() => {
-    const seen = new Set();
-    return songsDatabase.filter(song => {
-        const key = `${song.title}|${song.artist}`.toLowerCase();
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-    });
-})();
+import { words, searchLyrics, searchDescription } from './search.js';
+import { fetchPreviewUrl, youtubeSearchUrl } from './api.js';
 
 const SAVED_KEY = 'ssimh-saved';
-
-// Lowercase, drop punctuation, and treat "believin'" and "believing" as the same word.
-function words(text) {
-    return text
-        .toLowerCase()
-        .replace(/[’']/g, '')
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .split(/\s+/)
-        .filter(Boolean)
-        .map(w => w.replace(/ing$/, 'in'));
-}
 
 function escapeHTML(text) {
     return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-class SongSearchApp {
-    constructor() {
+export class SongSearchApp {
+    constructor(songs) {
+        this.songs = songs;
         this.$ = id => document.getElementById(id);
         this.lyricsInput = this.$('lyrics-input');
         this.descriptionInput = this.$('description-input');
@@ -59,7 +40,7 @@ class SongSearchApp {
         this.resultsContainer.addEventListener('click', event => {
             const btn = event.target.closest('button[data-action]');
             if (!btn) return;
-            const song = songs.find(s => s.id === Number(btn.dataset.id));
+            const song = this.songs.find(s => s.id === Number(btn.dataset.id));
             if (song) this[btn.dataset.action](song, btn);
         });
 
@@ -79,50 +60,13 @@ class SongSearchApp {
     // ---------- searching ----------
 
     searchLyrics(raw) {
-        const query = words(raw);
-        if (!query.length) return this.lyricsInput.focus();
-
-        const results = songs
-            .map(song => {
-                const haystack = new Set(words(`${song.title} ${song.lyrics} ${song.artist}`));
-                const hits = query.filter(w => haystack.has(w)).length;
-                const inTitle = words(song.title).join(' ').includes(query.join(' '));
-                return { song, score: hits / query.length + (inTitle ? 1 : 0) };
-            })
-            .filter(r => r.score >= 0.6)
-            .sort((a, b) => b.score - a.score)
-            .map(r => r.song);
-
-        this.show(results, `“${raw.trim()}”`);
+        if (!words(raw).length) return this.lyricsInput.focus();
+        this.show(searchLyrics(this.songs, raw), `“${raw.trim()}”`);
     }
 
     searchDescription(raw) {
-        const query = words(raw).filter(w => w.length > 2);
-        if (!query.length) return this.descriptionInput.focus();
-
-        const results = songs
-            .map(song => {
-                const fields = [
-                    [song.description, 3],
-                    [song.tags.join(' '), 2],
-                    [song.genre, 2],
-                    [String(song.year), 2],
-                    [`${song.title} ${song.artist}`, 1],
-                ].map(([text, weight]) => [new Set(words(text)), weight]);
-                const decade = `${String(song.year).slice(2, 3)}0s`;
-                let score = 0;
-                for (const w of query) {
-                    for (const [set, weight] of fields) if (set.has(w)) score += weight;
-                    if (w === decade || w === `${String(song.year).slice(0, 3)}0s`) score += 2;
-                }
-                return { song, score };
-            })
-            .filter(r => r.score > 0)
-            .sort((a, b) => b.score - a.score)
-            .slice(0, 9)
-            .map(r => r.song);
-
-        this.show(results, `“${raw.trim()}”`);
+        if (!words(raw).some(w => w.length > 2)) return this.descriptionInput.focus();
+        this.show(searchDescription(this.songs, raw), `“${raw.trim()}”`);
     }
 
     show(results, label) {
@@ -240,20 +184,13 @@ class SongSearchApp {
         btn.textContent = 'Loading…';
         let url = this.previewCache.get(song.id);
         if (url === undefined) {
-            try {
-                const term = encodeURIComponent(`${song.title} ${song.artist.split(/ ft\.| &/)[0]}`);
-                const res = await fetch(`https://itunes.apple.com/search?term=${term}&media=music&entity=song&limit=1`);
-                const data = await res.json();
-                url = data.results?.[0]?.previewUrl || null;
-            } catch (e) {
-                url = null;
-            }
+            url = await fetchPreviewUrl(song);
             this.previewCache.set(song.id, url);
         }
 
         if (!url) {
             btn.textContent = 'Play';
-            window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(`${song.title} ${song.artist}`)}`, '_blank', 'noopener');
+            window.open(youtubeSearchUrl(song), '_blank', 'noopener');
             return;
         }
 
@@ -292,8 +229,3 @@ class SongSearchApp {
         } catch (e) { /* share sheet closed */ }
     }
 }
-
-let app;
-document.addEventListener('DOMContentLoaded', () => {
-    app = new SongSearchApp();
-});

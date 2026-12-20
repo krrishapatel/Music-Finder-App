@@ -1,7 +1,7 @@
 // Song Database - Massive collection with global hits, Bollywood, and diverse genres
 // Enhanced for better audio recognition matching
 
-const songsDatabase = [
+export const songsDatabase = [
     // ===== CLASSIC ROCK & POP =====
     {
         id: 1,
