@@ -10,6 +10,14 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
+## Tests
+
+The search logic in `src/search.js` has no DOM code, so it runs under Node's built-in test runner (Node 18+, no dependencies):
+
+```bash
+npm test
+```
+
 ## How the search works
 
 The song list lives in `src/songs.js`: 96 songs across pop, rock, Bollywood, K-pop and other genres, each with a lyric snippet, description, tags, and labels for melody type, tempo and vocal style.
@@ -29,6 +37,7 @@ src/search.js             # Lyric and description search (pure functions)
 src/ui.js                 # Inputs, singing, result cards
 src/api.js                # iTunes preview and YouTube fallback
 src/songs.js              # Song data
+test/                     # node --test suites for the search
 components/ui/            # responsive-hero-banner.tsx and demo.tsx, for a planned React version
 ```
 
