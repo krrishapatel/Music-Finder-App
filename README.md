@@ -22,9 +22,9 @@ npm test
 
 The song list lives in `src/songs.js`: 96 songs across pop, rock, Bollywood, K-pop and other genres, each with a lyric snippet, description, tags, and labels for melody type, tempo and vocal style.
 
-- **Lyrics search** looks for your text inside each song's lyric snippet, title or artist.
+- **Lyrics search** scores each song by the share of your words found in its lyric snippet, title or artist, with a bonus when your words are in the title. Misspelled words still count, at 0.8 of an exact hit, if they are within one typo (words of 5 to 7 letters) or two (8 or more) and start with the same letter. Words of 4 letters or fewer must be exact, so "want" doesn't match "cant".
 - **Description search** scores each song by how many of your words appear in its description (3 points), genre or tags (2 points), or title and artist (1 point), and sorts by score.
-- **Singing** uses the browser's speech recognition (Chrome and Safari) to turn a sung or spoken line into words, then runs the same lyric search on them. Humming with no words can't be matched yet; that needs real melody matching.
+- **Singing** uses the browser's speech recognition (Chrome and Safari) to turn a sung or spoken line into words, then runs the same lyric search on them.
 - **Play** fetches a 30-second preview from the iTunes Search API and plays it in the page. Save keeps songs in local storage.
 
 ## Files

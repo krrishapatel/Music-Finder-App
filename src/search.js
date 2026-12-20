@@ -22,10 +22,59 @@ export function words(text) {
         .map(w => w.replace(/ing$/, 'in'));
 }
 
+// Edit distance between two words, where an insertion, deletion, substitution
+// or swap of two neighbouring letters ("twinkel" for "twinkle") each cost 1.
+// Gives up early once it is past `max`.
+export function editDistance(a, b, max = Infinity) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)];
+    for (let i = 1; i <= a.length; i++) {
+        const row = [i];
+        let rowMin = i;
+        for (let j = 1; j <= b.length; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            row[j] = Math.min(rows[i - 1][j] + 1, row[j - 1] + 1, rows[i - 1][j - 1] + cost);
+            if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+                row[j] = Math.min(row[j], rows[i - 2][j - 2] + 1);
+            }
+            rowMin = Math.min(rowMin, row[j]);
+        }
+        if (rowMin > max) return max + 1;
+        rows.push(row);
+    }
+    return rows[a.length][b.length];
+}
+
+// How many typos a word can have and still count. Short words must be exact,
+// or "want" would match "cant" and every song would score.
+export function allowedTypos(word) {
+    if (word.length <= 4) return 0;
+    if (word.length <= 7) return 1;
+    return 2;
+}
+
+// A fuzzy hit is worth less than an exact one, so exact lines still rank first.
+export const FUZZY_WEIGHT = 0.8;
+
+// 1 for an exact word, FUZZY_WEIGHT for a close misspelling, 0 otherwise.
+export function wordMatch(word, haystack) {
+    if (haystack.has(word)) return 1;
+    const max = allowedTypos(word);
+    if (!max) return 0;
+    // People rarely get the first letter wrong, and requiring it keeps
+    // unrelated words from matching.
+    for (const candidate of haystack) {
+        if (candidate[0] === word[0] && candidate.length > 3 && editDistance(word, candidate, max) <= max) {
+            return FUZZY_WEIGHT;
+        }
+    }
+    return 0;
+}
+
 // Score one song against a lyric query (already split into words).
 export function lyricScore(song, query) {
     const haystack = new Set(words(`${song.title} ${song.lyrics} ${song.artist}`));
-    const hits = query.filter(w => haystack.has(w)).length;
+    const hits = query.reduce((sum, w) => sum + wordMatch(w, haystack), 0);
     const inTitle = words(song.title).join(' ').includes(query.join(' '));
     return hits / query.length + (inTitle ? 1 : 0);
 }
