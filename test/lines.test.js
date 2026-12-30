@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hindiWords, isHindi } from '../src/hindi.js';
 import { lineScore } from '../src/lookup.js';
-import { codes, findLine, isClear, unpackCodes } from '../src/lines.js';
+import { codes, findLine as search, indexSongs, isClear, unpackCodes } from '../src/lines.js';
 
+const findLine = (songs, line) => search(indexSongs(songs, songs.map(s => [...s.codes])), line);
 const song = (title, text, hindi) => ({ title, artist: 'A', codes: new Set(codes(text, hindi)) });
 
 test('Hindi words match across scripts and spellings', () => {
@@ -39,7 +40,10 @@ test('findLine puts the song with the line first, even with a wrong word', () =>
 test('unpackCodes reads what the builder writes', () => {
     const c = codes('one two three four'), b = Buffer.alloc(2 + c.length * 2);
     b.writeUInt16LE(c.length); c.forEach((x, i) => b.writeUInt16LE(x, 2 + i * 2));
-    assert.deepEqual([...unpackCodes(b, [['T', 'A']])[0].codes].sort(), [...new Set(c)].sort());
+    const { songs, from, list } = unpackCodes(b, [['T', 'A']]);
+    assert.equal(songs[0].title, 'T');
+    assert.ok(c.every(x => list[from[x]] === 0 && from[x + 1] === from[x] + 1));
+    assert.equal(list.length, c.length);
 });
 
 test('the title settles a short line, and fame settles a shared one', () => {
