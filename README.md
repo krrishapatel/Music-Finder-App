@@ -1,6 +1,6 @@
 # Song Stuck in My Head
 
-A small website for finding a song you can't name. You can search by a line of lyrics, describe the song (mood, era, genre, artist), or sing a line into the microphone. Plain HTML, CSS and JavaScript modules, no build step. Because it uses ES modules, open it through a local server rather than as a file.
+A website for finding a song you can't name. Hum the tune, type or sing a line, or describe it (mood, era, genre, artist). Plain HTML, CSS and JavaScript modules, no build step.
 
 ## Run it
 
@@ -18,55 +18,64 @@ The search logic in `src/search.js` has no DOM code, so it runs under Node's bui
 npm test
 ```
 
-## How the search works
+## How humming works
 
-The song list lives in `src/songs.js`: 96 songs across pop, rock, Bollywood, K-pop and other genres, each with a lyric snippet, description, tags, and labels for melody type, tempo and vocal style.
+Your recording is analysed in the browser and never leaves the device. Only the titles of the top three matches are looked up online, to get previews.
 
-- **Lyrics search** scores each song by the share of your words found in its lyric snippet, title or artist, with a bonus when your words are in the title. Misspelled words still count, at 0.8 of an exact hit, if they are within one typo (words of 5 to 7 letters) or two (8 or more) and start with the same letter. Words of 4 letters or fewer must be exact, so "want" doesn't match "cant".
-- **Description search** scores each song by how many of your words appear in its description (3 points), genre or tags (2 points), or title and artist (1 point), and sorts by score.
-- **Singing** uses the browser's speech recognition (Chrome and Safari) to turn a sung or spoken line into words, then runs the same lyric search on them.
-- **Play** fetches a 30-second preview from the iTunes Search API and plays it in the page. Save keeps songs in local storage.
+1. **Listen.** `src/pitch.js` finds the pitch of your voice 100 times a second with the YIN method, then splits it into notes wherever the pitch settles somewhere new or the sound dips.
+2. **Compare.** `src/melody.js` lines the notes up with 9,949 melodies from about 8,000 songs. It compares how far the pitch moves and how the gaps between notes change, so you don't need the right key or speed, and a missed or extra note costs a little.
+3. **Look again.** The closest 100 get a slower check that lays the whole pitch line over the song at 17 speeds.
+
+Results on 200 computer-made hums of 10 seconds, with a wrong key, a speed from 0.8 to 1.25 times the original, wobbly pitch, missed notes and room noise:
+
+| Hummed from | Hums | Found first | In the top five |
+|---|---|---|---|
+| The melody stored for the song | 100 | 84% | 87% |
+| A different version of the song, with only the first one searchable | 100 | 43% | 45% |
+
+A search takes about two seconds on an Apple M4. The melodies are mostly pop and rock from before 2010.
+
+## How lyric search works
+
+`src/lookup.js` asks Apple's free music search for the line, then reads the real lyrics of the top results from [LRCLIB](https://lrclib.net) to see which song has it. If none does, it tries each half of the line, since one wrong word can throw the first search off. If a cover wins, it looks up the best-known version of that title.
+
+Results on one line each from 100 well-known songs, once word for word and once misremembered (words changed, added or dropped at random):
+
+| Line | Found first | In the top five |
+|---|---|---|
+| Word for word | 87% | 89% |
+| Misremembered | 69% | 74% |
+
+**Singing** uses the browser's speech recognition (Chrome and Safari, which may send the audio to Google or Apple) to turn a line into words, then runs the same search. **Description search** covers a list of 96 songs in `src/songs.js`, scored by how many of your words appear in each description, genre, tags, title and artist.
+
+## Rebuild the melodies
+
+Download the [Clean MIDI subset](https://colinraffel.com/projects/lmd/) (234 MB), then:
+
+```bash
+node tools/build-melodies.mjs path/to/clean_midi
+node tools/measure-hum.mjs path/to/clean_midi same 25 10 201    # seeds 201, 202, 205, 206
+node tools/measure-hum.mjs path/to/clean_midi other 25 10 203   # seeds 203, 204, 207, 208
+```
 
 ## Files
 
 ```
 index.html
-assets/css/styles.css
-src/main.js               # Entry point, loaded as an ES module
-src/search.js             # Lyric and description search (pure functions)
+assets/css/
+src/main.js               # Entry point
 src/ui.js                 # Inputs, singing, result cards
-src/api.js                # iTunes preview and YouTube fallback
-src/songs.js              # Song data
-test/                     # node --test suites for the search
-components/ui/            # responsive-hero-banner.tsx and demo.tsx, for a planned React version
+src/hum.js                # Records the microphone (recorder.js, hum-worker.js)
+src/pitch.js              # Sound to notes
+src/melody.js             # Finds the closest melodies
+src/lookup.js             # Lyric search
+src/search.js             # Description search and word matching
+src/songs.js              # The 96 described songs
+data/                     # Melodies, 2.2 MB
+tools/                    # Builds and measures the melodies
+test/                     # node --test suites
 ```
 
-## Planned React version
+## Credit
 
-The `components/ui` folder has a TypeScript hero banner component meant for a Next.js + Tailwind + shadcn/ui rewrite. The rough setup:
-
-```bash
-npx create-next-app@latest music-hero-app --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --yes
-cd music-hero-app
-npx shadcn@latest init
-npm install lucide-react tw-animate-css
-```
-
-```tsx
-import ResponsiveHeroBanner from "@/components/ui/responsive-hero-banner";
-
-export default function Home() {
-    return (
-        <ResponsiveHeroBanner
-            title="Find Your Song"
-            titleLine2="In Seconds"
-            description="Hum, sing, or type lyrics to discover any song instantly."
-            badgeText="Smart Music Recognition 2026"
-        />
-    );
-}
-```
-
-The component takes `logoUrl`, `backgroundImageUrl`, `navLinks`, `badgeText`/`badgeLabel`, `title`/`titleLine2`, `description`, `primaryButtonText`/`primaryButtonHref`, `secondaryButtonText`/`secondaryButtonHref`, and `partners`. On mobile it stacks and uses a hamburger menu.
-
-Still to do: move the current search into the React app, add real audio matching, and deploy.
+Melodies come from The Lakh MIDI Dataset v0.1 by Colin Raffel (CC BY 4.0), made for *Learning-Based Methods for Comparing Sequences, with Applications to Audio-to-MIDI Alignment and Matching*, PhD thesis, 2016. They were shortened to one melody line per version.
