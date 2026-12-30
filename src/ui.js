@@ -5,6 +5,7 @@ import { words, searchLyrics, searchDescription } from './search.js';
 import { fetchPreviewUrl, youtubeSearchUrl } from './api.js';
 import { apple, findByLine, songKey } from './lookup.js';
 import { isClear, nearLines } from './lines.js';
+import { inHindiScript } from './hindi.js';
 import { isSure, setupHumming } from './hum.js';
 
 const SAVED_KEY = 'ssimh-saved';
@@ -63,7 +64,7 @@ export class SongSearchApp {
     // ---------- searching ----------
 
     async searchLyrics(raw) {
-        if (!words(raw).length) return this.lyricsInput.focus();
+        if (!words(raw).length && !inHindiScript(raw)) return this.lyricsInput.focus();
         const label = `“${raw.trim()}”`, mine = ++this.search;
         this.show([], label, 'searching…');
         const local = searchLyrics(this.songs, raw);
