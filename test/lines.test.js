@@ -32,3 +32,12 @@ test('unpackCodes reads what the builder writes', () => {
     b.writeUInt16LE(c.length); c.forEach((x, i) => b.writeUInt16LE(x, 2 + i * 2));
     assert.deepEqual([...unpackCodes(b, [['T', 'A']])[0].codes].sort(), [...new Set(c)].sort());
 });
+
+test('the title settles a short line, and fame settles a shared one', () => {
+    const text = 'the quiet kitchen floor and the cold cold rain';
+    const songs = [song('Something Else', text), song('Cold Rain', text), { ...song('Well Known', text), fame: 0.8 }];
+    assert.equal(findLine(songs, 'and the cold rain cold rain')[0].title, 'Cold Rain');
+    const shared = findLine(songs, 'the quiet kitchen floor');
+    assert.equal(shared[0].title, 'Well Known');
+    assert.ok(!isClear(shared));
+});

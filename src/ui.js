@@ -4,6 +4,7 @@
 import { words, searchLyrics, searchDescription } from './search.js';
 import { fetchPreviewUrl, youtubeSearchUrl } from './api.js';
 import { apple, findByLine, songKey } from './lookup.js';
+import { isClear, nearLines } from './lines.js';
 import { isSure, setupHumming } from './hum.js';
 
 const SAVED_KEY = 'ssimh-saved';
@@ -71,7 +72,7 @@ export class SongSearchApp {
             const songs = await findByLine(raw, early => { if (mine === this.search) this.show(this.remember(early), label, 'checking the lyrics…'); });
             if (mine !== this.search) return;
             const best = songs[0]?.match ?? 0;
-            this.show(this.remember(songs.filter((s, i) => i === 0 || s.match === null || s.match > best * 0.7).slice(0, 6)), label);
+            this.show(this.remember(songs.filter((s, i) => i === 0 || s.match === null || s.match > best * 0.8).slice(0, 3)), label);
         } catch (e) {
             // The online search is down or busy, so use the list that ships with the page.
             if (mine !== this.search) return;
@@ -94,22 +95,25 @@ export class SongSearchApp {
 
     // Words first, then the tune, and an honest "not sure" when neither is close.
     // Returns the message for the card.
-    async searchSung(heard, tune) {
-        const mine = ++this.search, count = words(heard).length || heard.split(' ').filter(Boolean).length;
-        if (count >= 3) {
-            this.lyricsInput.value = heard;
-            this.show([], `“${heard}”`, 'searching…');
-            let busy = false;
-            const songs = await findByLine(heard).catch(() => { busy = true; return []; });
+    async searchSung(all, tune) {
+        const mine = ++this.search, count = text => text.split(/\s+/).filter(Boolean).length;
+        // The language that was really sung is the one whose words belong to a song.
+        const heard = (await Promise.all(all.filter(text => count(text) >= 2).map(async text => {
+            const near = await nearLines(text);
+            return { text, near, score: near.length ? near[0].share * near[0].hits + (isClear(near) ? 5 : 0) : 0 };
+        }))).sort((a, b) => b.score - a.score || count(b.text) - count(a.text));
+        if (mine !== this.search) return '';
+        let busy = false;
+        for (const { text, near } of heard) {
+            this.show([], `“${text}”`, 'searching…');
+            const songs = isClear(near) ? near.map(s => ({ ...s, match: s.share })) : await findByLine(text).catch(() => { busy = true; return []; });
             if (mine !== this.search) return '';
             const best = songs[0]?.match ?? 0;
-            if (best >= 0.5 && best * count >= 3) {
-                this.show(this.remember(songs.filter(s => (s.match ?? 0) > best * 0.7).slice(0, 6)), `“${heard}”`);
-                return `heard “${heard}”. Not it? Fix the words under Lyrics.`;
-            }
-            if (busy) {
-                this.show([], '', 'The song search is busy');
-                return 'Wait a minute, then press Search under Lyrics.';
+            if (isClear(near) || (best >= 0.5 && best * count(text) >= 3)) {
+                this.lyricsInput.value = text;
+                const same = songs.filter(s => (s.match ?? 0) > best * 0.9);
+                this.show(this.remember(isClear(near) ? songs.slice(0, 1) : same.slice(0, 3)), `“${text}”`);
+                return same.length > 1 && !isClear(near) ? `heard “${text}”. A few songs have those words, so sing a bit more.` : `heard “${text}”. Not it? Fix the words under Lyrics.`;
             }
         }
         const found = await tune;
@@ -119,7 +123,12 @@ export class SongSearchApp {
             this.showHummed(found.filter(f => f.cost < found[0].cost * 1.2).slice(0, 3));
             return 'Not it? Try again and sing the words.';
         }
-        this.notSure(count >= 3 ? heard : '');
+        if (busy) {
+            this.show([], '', 'The song search is busy');
+            return 'Wait a minute, then try again.';
+        }
+        if (heard.length) this.lyricsInput.value = heard[0].text;
+        this.notSure(heard[0]?.text || '');
         return found ? 'Try again with a line you know the words to.' : 'That was too short or too quiet. Try about 10 seconds.';
     }
 

@@ -8,22 +8,34 @@ const MOST = 20; // seconds
 // is, the first is clearly ahead. Measured with tools/measure-sure.mjs.
 export const isSure = found => found.length > 1 && found[0].cost < 1.2 && found[0].cost < found[1].cost * 0.9;
 
-// Turns singing into words, or does nothing in browsers that can't.
+// Turns singing into words. English ears hear "tum hi ho" as "he's so good", so where
+// the browser can share the microphone (Chrome), one listens in English and one in Hindi.
+const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+export const hearsBoth = Boolean(Recognition && globalThis.navigator?.userAgentData?.brands?.some(b => b.brand === 'Chromium' && b.version >= 135));
+
 function listener() {
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition) return null;
     const ear = new Recognition();
     ear.interimResults = true;
     ear.continuous = true;
-    let heard = '', ended = null;
+    let heard = '', ended = null, track = null;
     ear.onresult = e => { heard = Array.from(e.results).map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); };
     ear.onend = () => ended?.();
     ear.onerror = () => {};
     return {
         get heard() { return heard; },
-        start(lang) { heard = ''; ear.lang = lang; try { ear.start(); } catch { /* already running */ } },
+        start(lang, stream) {
+            heard = '';
+            ear.lang = lang;
+            track = stream?.getAudioTracks()[0].clone();
+            try { track ? ear.start(track) : ear.start(); } catch { /* already running */ }
+        },
         // The last words arrive a moment after stopping.
-        stop: () => new Promise(done => { ended = () => { ended = null; done(heard); }; setTimeout(() => ended?.(), 1500); try { ear.stop(); } catch { ended(); } }),
+        stop: () => new Promise(done => {
+            ended = () => { ended = null; track?.stop(); done(heard); };
+            setTimeout(() => ended?.(), 1500);
+            try { ear.stop(); } catch { ended(); }
+        }),
     };
 }
 
@@ -35,7 +47,8 @@ export function setupHumming({ start, stop, status, text, language, onHeard }) {
         return;
     }
     let worker = null, session = null;
-    const ear = listener();
+    const ears = (hearsBoth ? [listener(), listener()] : [listener()]).filter(Boolean);
+    language.hidden = hearsBoth || !ears.length;
     // The closest tunes, or null when there's too little to go on.
     const matchTune = (samples, rate) => new Promise((done, fail) => {
         worker.onmessage = ({ data }) => data.failed ? fail(new Error('Couldn’t load the melodies. Check your connection and try again.')) : done(data.notes < 7 ? null : data.found);
@@ -48,6 +61,7 @@ export function setupHumming({ start, stop, status, text, language, onHeard }) {
         const { context, stream, chunks, timer } = session;
         session = null;
         clearInterval(timer);
+        const heard = Promise.all(ears.map(ear => ear.stop()));
         stream.getTracks().forEach(t => t.stop());
         const rate = context.sampleRate;
         context.close();
@@ -56,7 +70,7 @@ export function setupHumming({ start, stop, status, text, language, onHeard }) {
         let at = 0;
         for (const c of chunks) { samples.set(c, at); at += c.length; }
         say('looking for it…');
-        const tune = matchTune(samples, rate).catch(error => error), words = (await ear?.stop()) || '';
+        const tune = matchTune(samples, rate).catch(error => error), words = [...new Set(await heard)].filter(Boolean);
         const message = await onHeard(words, tune);
         start.disabled = false;
         say(message);
@@ -88,11 +102,12 @@ export function setupHumming({ start, stop, status, text, language, onHeard }) {
         recorder.port.onmessage = e => chunks.push(e.data);
         context.createMediaStreamSource(stream).connect(recorder);
         await context.resume();
-        ear?.start(language.value);
+        if (hearsBoth) ['en-US', 'hi-IN'].forEach((lang, i) => ears[i].start(lang, stream));
+        else ears[0]?.start(language.value);
         const began = Date.now();
         const timer = setInterval(() => {
             const s = Math.floor((Date.now() - began) / 1000);
-            const words = ear?.heard.split(' ').slice(-8).join(' ');
+            const words = ears.map(ear => ear.heard.split(' ').slice(-6).join(' ')).filter(Boolean).join('” or “');
             say(words ? `hearing “${words}”` : s < 8 ? `listening… ${s}s, keep going` : `listening… ${s}s, stop whenever you like`, true);
             if (s >= MOST) finish();
         }, 250);

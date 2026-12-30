@@ -18,24 +18,33 @@ export function codes(text, hindi = false) {
 export function unpackCodes(bytes, names) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     let at = 0;
-    return names.map(([title, artist, album, year]) => {
+    return names.map(([title, artist, album, year, fame = 0]) => {
         const n = view.getUint16(at, true), set = new Set();
         for (let i = 0; i < n; i++) set.add(view.getUint16(at + 2 + i * 2, true));
         at += 2 + n * 2;
-        return { title, artist, album, year, codes: set };
+        return { title, artist, album, year, fame, codes: set };
     });
 }
 
 // Songs that share the most word pairs with the line. A pair found in many songs
 // ("tere bina") says less than a rare one. `share` is how much of the line was found.
+// Fame, from 0 to 1, settles lines that many songs share, like "tere bina kya".
+const TITLE = 0.25, FAME = 0.15;
 export function findLine(songs, line, hindi = false, most = 6) {
     const want = [...new Set(codes(line, hindi))];
     if (want.length < 2) return [];
     const weight = want.map(c => Math.log((songs.length + 1) / (1 + songs.reduce((n, s) => n + s.codes.has(c), 0))) + 0.1), all = weight.reduce((a, b) => a + b, 0);
+    // Most people remember the title, so a line that has the whole title in it points to that song.
+    const said = ` ${(hindi ? hindiWords : words)(line).join(' ')} `;
     return songs
-        .map(s => ({ title: s.title, artist: s.artist, album: s.album || '', year: s.year || '', genre: hindi ? 'Bollywood' : '', preview: null, share: want.reduce((n, c, i) => n + (s.codes.has(c) ? weight[i] : 0), 0) / all, hits: want.filter(c => s.codes.has(c)).length }))
+        .map(s => {
+            let share = 0, hits = 0;
+            want.forEach((c, i) => { if (s.codes.has(c)) { share += weight[i] / all; hits++; } });
+            const name = hits && (hindi ? hindiWords : words)(s.title.replace(/[([].*/, '')), named = name && name.length > 1 && said.includes(` ${name.join(' ')} `);
+            return { title: s.title, artist: s.artist, album: s.album || '', year: s.year || '', genre: hindi ? 'Bollywood' : '', preview: null, share, hits, named, score: share + (named ? TITLE : 0) + FAME * (s.fame || 0) };
+        })
         .filter(s => s.hits >= 2 && s.share > 0.25)
-        .sort((a, b) => b.share - a.share)
+        .sort((a, b) => b.score - a.score)
         .slice(0, most);
 }
 
@@ -57,5 +66,10 @@ export async function nearLines(line) {
     return (second[0]?.share ?? 0) > (first[0]?.share ?? 0) + 0.1 ? second : first;
 }
 
-// Most of the line is there, and no other song comes close.
-export const isClear = near => near.length > 0 && near[0].hits >= 3 && near[0].share > 0.6 && near[0].share - (near[1]?.share ?? 0) > 0.2;
+// Most of the line is there and no other song comes close, or a long, partly misheard
+// stretch still points at one song, or the title itself was sung.
+export function isClear([best, next]) {
+    if (!best) return false;
+    const second = next?.score ?? 0;
+    return (best.hits >= 3 && best.share > 0.6 && best.score - second > 0.2) || (best.hits >= 6 && best.share > 0.3 && second < best.score * 0.6) || (best.named && best.share > 0.8 && best.score - second > 0.1);
+}
