@@ -115,8 +115,8 @@ function pieces(w) {
 export async function findByLine(line, show) {
     const lyricsOf = song => known.get(songKey(song)), w = line.trim().split(/\s+/);
     const typed = isHindi(line), near = await nearLines(line), ours = near.map(s => ({ ...s, match: s.share }));
-    if (near.length) show?.(near);
-    if (isClear(near)) return ours;
+    if (isClear(near)) return ours.slice(0, 1);
+    if (near.length) show?.(near.slice(0, 3));
 
     const online = await apple(line).catch(e => { if (near.length) return []; throw e; });
     const hindi = typed || online.slice(0, CHECK).some(s => /bollywood|indian|hindi|punjabi/i.test(s.genre));

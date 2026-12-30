@@ -14,7 +14,8 @@ const COMMON = new Set('hai hain hoon hun tu tum tera tere teri mera mere meri m
 export const isHindi = text => SCRIPT.test(text) || text.toLowerCase().split(/[^a-z]+/).filter(w => COMMON.has(w)).length >= 2;
 export const inHindiScript = text => SCRIPT.test(text);
 
-const toLatin = text => [...text.normalize('NFC').replace(/ज\u093c|\u095b/g, 'ज').replace(/[\u093c\u094d]/g, '')].map(c => LETTERS[c] ?? (SCRIPT.test(c) ? ' ' : c)).join('');
+// The dot over a vowel is silent before य and ह, as in छैंया.
+const toLatin = text => [...text.normalize('NFC').replace(/ज\u093c|\u095b/g, 'ज').replace(/[\u093c\u094d]/g, '').replace(/[\u0901\u0902](?=[यह])/g, '')].map(c => LETTERS[c] ?? (SCRIPT.test(c) ? ' ' : c)).join('');
 
 // One plain spelling: no "a" (Hindi script leaves it out), no breathy "h", and
 // letters people swap (w/v, z/j, e/i, o/u) made the same.
