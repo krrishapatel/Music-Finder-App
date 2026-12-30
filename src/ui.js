@@ -3,6 +3,8 @@
 
 import { words, searchLyrics, searchDescription } from './search.js';
 import { fetchPreviewUrl, youtubeSearchUrl } from './api.js';
+import { apple, findByLine, songKey } from './lookup.js';
+import { setupHumming } from './hum.js';
 
 const SAVED_KEY = 'ssimh-saved';
 
@@ -29,18 +31,23 @@ export class SongSearchApp {
         this.previewCache = new Map();
         this.saved = new Set(JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'));
 
-        const count = this.$('song-count');
-        if (count) count.textContent = songs.length;
+        // Songs found online get ids after the ones in the list.
+        this.found = new Map();
+        this.search = 0;
 
         this.bindSearch(this.lyricsInput, this.$('lyrics-search-btn'), () => this.searchLyrics(this.lyricsInput.value));
         this.bindSearch(this.descriptionInput, this.$('description-search-btn'), () => this.searchDescription(this.descriptionInput.value));
         this.setupSinging();
+        setupHumming({
+            start: this.$('start-hum-btn'), stop: this.$('stop-hum-btn'), status: this.$('hum-status'), text: this.$('hum-text'),
+            onFound: songs => this.showHummed(songs),
+        });
 
         // One listener for every Play / Save / Share button in the results.
         this.resultsContainer.addEventListener('click', event => {
             const btn = event.target.closest('button[data-action]');
             if (!btn) return;
-            const song = this.songs.find(s => s.id === Number(btn.dataset.id));
+            const id = Number(btn.dataset.id), song = this.songs.find(s => s.id === id) || this.found.get(id);
             if (song) this[btn.dataset.action](song, btn);
         });
 
@@ -59,48 +66,88 @@ export class SongSearchApp {
 
     // ---------- searching ----------
 
-    searchLyrics(raw) {
+    async searchLyrics(raw) {
         if (!words(raw).length) return this.lyricsInput.focus();
-        this.show(searchLyrics(this.songs, raw), `“${raw.trim()}”`);
+        const label = `“${raw.trim()}”`, mine = ++this.search;
+        this.show([], label, 'searching…');
+        const local = searchLyrics(this.songs, raw);
+        try {
+            // Apple's order first, then a better one once the lyrics are checked.
+            const songs = await findByLine(raw, early => { if (mine === this.search) this.show(this.remember(early), label, 'checking the lyrics…'); });
+            if (mine !== this.search) return;
+            const best = songs[0]?.match ?? 0;
+            this.show(this.remember(songs.filter((s, i) => i === 0 || s.match === null || s.match > best - 0.5).slice(0, 6)), label);
+        } catch (e) {
+            // The online search is down or busy, so use the list that ships with the page.
+            if (mine !== this.search) return;
+            if (local.length) this.show(local, label);
+            else this.show([], label, 'The song search is busy. Wait a minute and try again.');
+        }
+    }
+
+    // Give songs found online an id, and use our own notes when it's one from the list.
+    remember(songs) {
+        return songs.map(song => {
+            const key = songKey(song), own = this.songs.find(s => songKey(s) === key);
+            if (own) { if (song.preview) this.previewCache.set(own.id, song.preview); return own; }
+            let id = [...this.found].find(([, s]) => songKey(s) === key)?.[0];
+            if (!id) { id = 100000 + this.found.size; this.found.set(id, { ...song, id }); }
+            if (song.preview) this.previewCache.set(id, song.preview);
+            return this.found.get(id);
+        });
+    }
+
+    // Tidy each name ("Jackson Michael") and get its preview from Apple.
+    async showHummed(songs) {
+        const label = 'your hum', mine = ++this.search;
+        const plain = songs.map(s => ({ title: s.title, artist: s.artist, album: '', year: '', genre: '' }));
+        this.show(this.remember(plain), label, 'closest tunes');
+        const same = (a, b) => words(a).filter(w => words(b).includes(w)).length > 0;
+        const full = await Promise.all(plain.map(async (s, i) => {
+            if (i > 2) return s;
+            try { return (await apple(`${s.title} ${s.artist}`, 5)).find(r => same(r.artist, s.artist) && same(r.title, s.title)) || s; } catch (e) { return s; }
+        }));
+        if (mine === this.search) this.show(this.remember(full), label, 'closest tunes', false);
     }
 
     searchDescription(raw) {
         if (!words(raw).some(w => w.length > 2)) return this.descriptionInput.focus();
+        this.search++;
         this.show(searchDescription(this.songs, raw), `“${raw.trim()}”`);
     }
 
-    show(results, label) {
+    show(results, label, note = '', scroll = true) {
         this.resultsContainer.innerHTML = '';
         this.resultsSection.classList.remove('hidden');
 
-        if (!results.length) {
+        if (!results.length && note) {
+            this.resultsTitle.textContent = note;
+        } else if (!results.length) {
             this.resultsTitle.textContent = `nothing for ${label}`;
             this.resultsContainer.innerHTML = `
                 <div class="song-result empty-result">
-                    <p>No song in the list matches that. Try a different line, or describe it instead (like “sad 2010s pop”).</p>
+                    <p>Nothing matched that. Try a different line, or hum the tune.</p>
                 </div>`;
         } else {
-            this.resultsTitle.textContent = `${results.length} ${results.length === 1 ? 'match' : 'matches'} for ${label}`;
+            this.resultsTitle.textContent = `${results.length} ${results.length === 1 ? 'match' : 'matches'} for ${label}${note ? `, ${note}` : ''}`;
             this.resultsContainer.innerHTML = results.map(song => this.card(song)).join('');
         }
 
-        this.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (scroll) this.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     card(song) {
-        const firstLine = song.lyrics.split('.')[0];
+        const firstLine = song.lyrics?.split('.')[0], tags = [song.year, song.genre, song.album].filter(Boolean);
         const saved = this.saved.has(song.id);
         return `
             <div class="song-result">
                 <h3 class="song-title">${escapeHTML(song.title)}</h3>
                 <p class="song-artist">by ${escapeHTML(song.artist)}</p>
                 <div class="song-info">
-                    <span class="song-tag">${song.year}</span>
-                    <span class="song-tag">${escapeHTML(song.genre)}</span>
-                    <span class="song-tag">${escapeHTML(song.album)}</span>
+                    ${tags.map(t => `<span class="song-tag">${escapeHTML(t)}</span>`).join('')}
                 </div>
-                <div class="song-lyrics">“${escapeHTML(firstLine)}…”</div>
-                <div class="song-description"><small>${escapeHTML(song.description)}</small></div>
+                ${firstLine ? `<div class="song-lyrics">“${escapeHTML(firstLine)}…”</div>` : ''}
+                ${song.description ? `<div class="song-description"><small>${escapeHTML(song.description)}</small></div>` : ''}
                 <div class="song-actions">
                     <button class="action-btn play-btn${this.playingId === song.id ? ' is-playing' : ''}" data-action="play" data-id="${song.id}">${this.playingId === song.id ? 'Pause' : 'Play'}</button>
                     <button class="action-btn${saved ? ' is-saved' : ''}" data-action="save" data-id="${song.id}">${saved ? 'Saved' : 'Save'}</button>
@@ -145,7 +192,7 @@ export class SongSearchApp {
                 this.setSingStatus(`heard “${this.heard}”. Sing another line any time.`);
                 this.searchLyrics(this.heard);
             } else {
-                this.setSingStatus('Didn’t catch any words. Humming has no words to match, so sing or say a line.');
+                this.setSingStatus('Didn’t catch any words. No words? Use “Hum it” instead.');
             }
         };
 
