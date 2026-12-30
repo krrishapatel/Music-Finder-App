@@ -35,6 +35,8 @@ export function findLine(songs, line, hindi = false, most = 6) {
     if (!want.length) return [];
     const weight = want.map(c => Math.log((songs.length + 1) / (1 + songs.reduce((n, s) => n + s.codes.has(c), 0))) + 0.1), all = weight.reduce((a, b) => a + b, 0);
     // Most people remember the title, so a line that has the whole title in it points to that song.
+    // It counts for less when the title is a small part of the line and its words are in many songs.
+    const rare = c => { const i = want.indexOf(c); return i < 0 ? 0 : weight[i]; }, rarest = Math.log(songs.length + 1);
     const said = ` ${(hindi ? hindiWords : words)(line).join(' ')} `;
     return songs
         .map(s => {
@@ -42,7 +44,9 @@ export function findLine(songs, line, hindi = false, most = 6) {
             want.forEach((c, i) => { if (s.codes.has(c)) { share += weight[i] / all; hits++; } });
             share = Math.round(share * 1000) / 1000;
             const name = hits && (hindi ? hindiWords : words)(s.title.replace(/[([].*/, '')), named = name && name.length > 1 && said.includes(` ${name.join(' ')} `);
-            return { title: s.title, artist: s.artist, album: s.album || '', year: s.year || '', genre: hindi ? 'Bollywood' : '', preview: null, share, hits, named, score: share + (named ? TITLE : 0) + FAME * (s.fame || 0) };
+            const own = named ? [...new Set(codes(s.title.replace(/[([].*/, ''), hindi))] : [];
+            const telling = named ? Math.max(own.length / want.length, Math.min(1, 1.4 * Math.max(...own.map(rare)) / rarest)) ** 2 : 0;
+            return { title: s.title, artist: s.artist, album: s.album || '', year: s.year || '', genre: hindi ? 'Bollywood' : '', preview: null, share, hits, named, score: share + TITLE * telling + FAME * (s.fame || 0) };
         })
         .filter(s => (s.hits >= 2 || s.named) && s.share > 0.25)
         .sort((a, b) => b.score - a.score)

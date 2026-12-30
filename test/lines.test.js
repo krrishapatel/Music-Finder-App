@@ -44,7 +44,8 @@ test('unpackCodes reads what the builder writes', () => {
 
 test('the title settles a short line, and fame settles a shared one', () => {
     const text = 'the quiet kitchen floor and the cold cold rain';
-    const songs = [song('Something Else', text), song('Cold Rain', text), { ...song('Well Known', text), fame: 0.8 }];
+    const songs = [song('Something Else', text), song('Cold Rain', text), { ...song('Well Known', text), fame: 0.8 },
+        ...Array.from({ length: 60 }, (_, i) => song(`Other ${i}`, `number ${i} walks along the quiet road`))];
     assert.equal(findLine(songs, 'and the cold cold rain')[0].title, 'Cold Rain');
     const shared = findLine(songs, 'the quiet kitchen floor');
     assert.equal(shared[0].title, 'Well Known');

@@ -24,20 +24,20 @@ One button listens for words and tune at the same time. In Chrome and other rece
 
 ### Words
 
-`src/lines.js` searches a word index that ships with the page: 6,685 Hindi songs and 1,558 English hits. For each song it holds a 16-bit code for every pair of neighbouring words. The codes can recognise a line without storing any lyrics. Rare pairs count for more than common ones. A line that contains the song's title gets a boost, and when many songs share a phrase, the better-known one comes first, going by how many people have written out its lyrics and, for some Hindi songs, Wikipedia page views.
+`src/lines.js` searches a word index that ships with the page: 10,213 Hindi songs and 1,558 English hits. For each song it holds a 16-bit code for every pair of neighbouring words. The codes can recognise a line without storing any lyrics. Rare pairs count for more than common ones. A line that contains the song's title gets a boost, bigger for rare titles, and when many songs share a phrase, the better-known one comes first, going by how many people have written out its lyrics and, for some Hindi songs, Wikipedia page views.
 
 Hindi is compared by sound (`src/hindi.js`), so "kyunki", "kyonki" and "क्योंकि" are the same word.
 
 If no song in the index is a clear match, `src/lookup.js` asks Apple's free music search and checks the top results against their real lyrics from [LRCLIB](https://lrclib.net).
 
-To test the index, each song was indexed from one upload of its lyrics and searched with a random line of 5 to 11 words from another. The Hindi songs were indexed in Hindi script and searched in English letters, against 3,976 songs.
+To test the index, each song was indexed from one upload of its lyrics and searched with a random line of 5 to 11 words from another. The Hindi songs were indexed in Hindi script and searched in English letters, against the whole list.
 
 | Line | Lines tested | Right song first | In the top five |
 |---|---|---|---|
 | English | 892 | 95.7% | 96.4% |
 | English, where the two uploads differ | 165 | 81.2% | 84.8% |
 | English, one word wrong | 892 | 93.4% | 95.2% |
-| Hindi, typed in English letters | 927 | 82.6% | 90.1% |
+| Hindi, typed in English letters | 800 | 79.8% | 88.9% |
 
 ### Tune
 
