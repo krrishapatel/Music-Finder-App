@@ -121,7 +121,30 @@ export function find(songs, notes, most = 5) {
         if (top.length > SHORTLIST) top.pop();
     }
     const line = pitchLine(notes);
-    top = top.map(({ song, cost }) => ({ title: song.title, artist: song.artist, cost: cost + 0.5 * overlay(line, song) })).sort((a, b) => a.cost - b.cost);
+    return best(top.map(({ song, cost }) => ({ title: song.title, artist: song.artist, cost: cost + 0.5 * overlay(line, song) })), most);
+}
+
+function best(top, most) {
+    top.sort((a, b) => a.cost - b.cost);
     const seen = new Set();
     return top.filter(s => { const k = s.title.toLowerCase().replace(/[^a-z0-9]/g, ''); return !seen.has(k) && seen.add(k); }).slice(0, most);
+}
+
+// The same search in WebAssembly (tools/search.c), which compares four notes at a time.
+export async function fastFind(wasm, bytes, names) {
+    const { exports: c } = (await WebAssembly.instantiate(wasm)).instance, file = c.heap(), full = file + bytes.length;
+    if (full > c.memory.buffer.byteLength) c.memory.grow(Math.ceil((full - c.memory.buffer.byteLength) / 65536));
+    const mem = c.memory.buffer;
+    new Uint8Array(mem).set(bytes, file);
+    new Float64Array(mem, c.seconds(), 256).set(Array.from({ length: 256 }, (_, b) => Math.min(2, 2 ** (Math.fround(b / 20) - 4))));
+    new Float64Array(mem, c.speeds(), SPEEDS.length).set(SPEEDS);
+    return (notes, most = 5) => {
+        const hum = shape(notes.slice(0, 512)), line = pitchLine(notes);
+        new Float32Array(mem, c.humPitch(), 512).set(hum.pitch);
+        new Float32Array(mem, c.humGap(), 512).set(hum.gap);
+        new Float32Array(mem, c.line(), 256).set(line);
+        const n = c.search(file, names.length, hum.pitch.length, line.length);
+        const song = new Int32Array(mem, c.topSong(), n), cost = new Float32Array(mem, c.topCost(), n), over = new Float64Array(mem, c.topLine(), n);
+        return best(Array.from(song, (s, i) => ({ title: names[s][0], artist: names[s][1], cost: cost[i] + 0.5 * over[i] })), most);
+    };
 }

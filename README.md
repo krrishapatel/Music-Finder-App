@@ -26,6 +26,8 @@ One button listens for words and tune at the same time. In Chrome and other rece
 
 `src/lines.js` searches a word index that ships with the page: 14,105 Hindi songs and 3,972 English hits from 1960 to 2026. For each song it holds a 16-bit code for every pair of neighbouring words. The codes can recognise a line without storing any lyrics. Rare pairs count for more than common ones. A line that contains the song's title gets a boost, bigger for rare titles, and when many songs share a phrase, the better-known one comes first, going by how many people have written out its lyrics and, for some Hindi songs, Wikipedia page views.
 
+The index is a lookup table from each code to the songs that have it, so a line is only checked against songs that share a word pair. Finding a line among the 14,105 Hindi songs takes under a millisecond.
+
 Hindi is compared by sound (`src/hindi.js`), so "kyunki", "kyonki" and "क्योंकि" are the same word.
 
 If no song in the index is a clear match, `src/lookup.js` asks Apple's free music search and checks the top results against their real lyrics from [LRCLIB](https://lrclib.net).
@@ -58,6 +60,8 @@ Tested on 1,997 computer-made hums, each a different song in a random key and sp
 
 Hummed from a different version of the song than the one in the list, the right song came first for 23% of 142 hums. That's why the words are searched first.
 
+Steps 2 and 3 run in WebAssembly (`tools/search.c`), comparing four notes at a time, about four times faster than the same search in JavaScript. Browsers that can't run it use the JavaScript version, and a test checks that both give the same songs.
+
 The tune is matched on your device. Turning singing into words uses the browser's speech recognition, which may send the audio to Google (Chrome) or Apple (Safari).
 
 **Description search** covers a list of 96 songs in `src/songs.js`, scored by how many of your words appear in each description, genre, tags, title and artist.
@@ -84,6 +88,7 @@ src/ui.js                 # Inputs and result cards
 src/hum.js                # Listens for words and tune (recorder.js, hum-worker.js)
 src/pitch.js              # Sound to notes
 src/melody.js             # Finds the closest melodies
+src/search.wasm           # The same search, faster (built from tools/search.c)
 src/lines.js              # Finds a line in the word index
 src/hindi.js              # Compares Hindi by sound
 src/lookup.js             # Lyric search
