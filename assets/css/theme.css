@@ -64,3 +64,5 @@ textarea:focus { outline: none !important; border-color: var(--accent) !importan
 .framed .header { display: none !important; }
 .framed .container { padding-left: 20px !important; padding-right: 20px !important; }
 @media (min-width: 640px) { .framed .search-methods { grid-template-columns: 1fr 1fr !important; padding-top: 20px !important; } }
+#hum-method { grid-column: 1 / -1; }
+#sing-language { font: 500 13px Inter, sans-serif; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; margin: 12px 8px 0 0; }

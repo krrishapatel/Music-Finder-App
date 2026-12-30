@@ -15,7 +15,7 @@
     <header class="header">
         <div class="container">
             <h1 class="site-title">Song Stuck in My Head</h1>
-            <p class="site-subtitle">Hum the tune, or type any line you remember.</p>
+            <p class="site-subtitle">Sing it, hum it, or type any line you remember.</p>
         </div>
     </header>
 
@@ -26,19 +26,23 @@
             <div class="search-methods">
                 <h2>How would you like to find your song?</h2>
 
-                <!-- Method 1: Hum it -->
+                <!-- Method 1: Sing or hum it -->
                 <div class="search-method" id="hum-method">
                     <div class="method-header">
-                        <h3>Hum it</h3>
-                        <p>No words needed, any key. Best for classics before 2010</p>
+                        <h3>Sing or hum it</h3>
+                        <p>Sing any words you know, and hum the rest. Any key is fine</p>
                     </div>
                     <div class="method-content">
                         <div class="audio-recorder">
                             <div id="hum-status" class="audio-status">
                                 <div class="microphone-icon"></div>
-                                <p id="hum-text">Press start and hum about 10 seconds. “Da da da” works best</p>
+                                <p id="hum-text">Press start and sing for about 10 seconds</p>
                             </div>
                             <div class="recording-controls">
+                                <select id="sing-language" aria-label="Language you’re singing in">
+                                    <option value="en-US">English</option>
+                                    <option value="hi-IN">Hindi</option>
+                                </select>
                                 <button id="start-hum-btn" class="record-btn start-btn">Start</button>
                                 <button id="stop-hum-btn" class="record-btn stop-btn" disabled>Stop</button>
                             </div>
@@ -55,34 +59,14 @@
                     <div class="method-content">
                         <textarea
                             id="lyrics-input"
-                            placeholder="Enter lyrics like: 'don't stop believing' or 'twinkle twinkle little star'"
+                            placeholder="Try 'twinkle twinkle little star' or 'tum hi ho'"
                             rows="4"
                         ></textarea>
                         <button id="lyrics-search-btn" class="search-btn">Search</button>
                     </div>
                 </div>
 
-                <!-- Method 3: Sing it -->
-                <div class="search-method" id="audio-method">
-                    <div class="method-header">
-                        <h3>Sing it</h3>
-                        <p>Sing or say a line you remember</p>
-                    </div>
-                    <div class="method-content">
-                        <div id="audio-recorder" class="audio-recorder">
-                            <div id="sing-status" class="audio-status">
-                                <div class="microphone-icon"></div>
-                                <p id="sing-text">Press start, sing a line, then press stop</p>
-                            </div>
-                            <div id="recording-controls" class="recording-controls">
-                                <button id="start-recording-btn" class="record-btn start-btn">Start</button>
-                                <button id="stop-recording-btn" class="record-btn stop-btn" disabled>Stop</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Method 4: Description Search -->
+                <!-- Method 3: Description Search -->
                 <div class="search-method" id="description-method">
                     <div class="method-header">
                         <h3>Describe it</h3>
@@ -112,7 +96,7 @@
     <!-- Footer -->
     <footer class="footer">
         <div class="container">
-            <p>Song Stuck in My Head. Melodies from the <a href="https://colinraffel.com/projects/lmd/">Lakh MIDI Dataset</a> by Colin Raffel (CC BY 4.0), lyrics checked with <a href="https://lrclib.net">LRCLIB</a>.</p>
+            <p>Song Stuck in My Head. Melodies from the <a href="https://colinraffel.com/projects/lmd/">Lakh MIDI Dataset</a> (CC BY 4.0), <a href="https://www.hooktheory.com/theorytab">Hooktheory</a> via <a href="https://github.com/chrisdonahue/sheetsage-data">Sheet Sage</a> (CC BY-NC-SA 3.0) and <a href="https://github.com/madelinehamilton/BiMMuDa">BiMMuDa</a> (CC BY 4.0). Lyrics checked with <a href="https://lrclib.net">LRCLIB</a>.</p>
         </div>
     </footer>
 

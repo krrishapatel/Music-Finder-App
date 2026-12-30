@@ -4,7 +4,7 @@
 import { words, searchLyrics, searchDescription } from './search.js';
 import { fetchPreviewUrl, youtubeSearchUrl } from './api.js';
 import { apple, findByLine, songKey } from './lookup.js';
-import { setupHumming } from './hum.js';
+import { isSure, setupHumming } from './hum.js';
 
 const SAVED_KEY = 'ssimh-saved';
 
@@ -21,10 +21,6 @@ export class SongSearchApp {
         this.resultsSection = this.$('results-section');
         this.resultsTitle = this.resultsSection.querySelector('h2');
         this.resultsContainer = this.$('results-container');
-        this.singStatus = this.$('sing-status');
-        this.singText = this.$('sing-text');
-        this.startBtn = this.$('start-recording-btn');
-        this.stopBtn = this.$('stop-recording-btn');
 
         this.audio = new Audio();
         this.playingId = null;
@@ -37,10 +33,9 @@ export class SongSearchApp {
 
         this.bindSearch(this.lyricsInput, this.$('lyrics-search-btn'), () => this.searchLyrics(this.lyricsInput.value));
         this.bindSearch(this.descriptionInput, this.$('description-search-btn'), () => this.searchDescription(this.descriptionInput.value));
-        this.setupSinging();
         setupHumming({
-            start: this.$('start-hum-btn'), stop: this.$('stop-hum-btn'), status: this.$('hum-status'), text: this.$('hum-text'),
-            onFound: songs => this.showHummed(songs),
+            start: this.$('start-hum-btn'), stop: this.$('stop-hum-btn'), status: this.$('hum-status'), text: this.$('hum-text'), language: this.$('sing-language'),
+            onHeard: (words, tune) => this.searchSung(words, tune),
         });
 
         // One listener for every Play / Save / Share button in the results.
@@ -76,7 +71,7 @@ export class SongSearchApp {
             const songs = await findByLine(raw, early => { if (mine === this.search) this.show(this.remember(early), label, 'checking the lyrics…'); });
             if (mine !== this.search) return;
             const best = songs[0]?.match ?? 0;
-            this.show(this.remember(songs.filter((s, i) => i === 0 || s.match === null || s.match > best - 0.5).slice(0, 6)), label);
+            this.show(this.remember(songs.filter((s, i) => i === 0 || s.match === null || s.match > best * 0.7).slice(0, 6)), label);
         } catch (e) {
             // The online search is down or busy, so use the list that ships with the page.
             if (mine !== this.search) return;
@@ -95,6 +90,46 @@ export class SongSearchApp {
             if (song.preview) this.previewCache.set(id, song.preview);
             return this.found.get(id);
         });
+    }
+
+    // Words first, then the tune, and an honest "not sure" when neither is close.
+    // Returns the message for the card.
+    async searchSung(heard, tune) {
+        const mine = ++this.search, count = words(heard).length || heard.split(' ').filter(Boolean).length;
+        if (count >= 3) {
+            this.lyricsInput.value = heard;
+            this.show([], `“${heard}”`, 'searching…');
+            let busy = false;
+            const songs = await findByLine(heard).catch(() => { busy = true; return []; });
+            if (mine !== this.search) return '';
+            const best = songs[0]?.match ?? 0;
+            if (best >= 0.5 && best * count >= 3) {
+                this.show(this.remember(songs.filter(s => (s.match ?? 0) > best * 0.7).slice(0, 6)), `“${heard}”`);
+                return `heard “${heard}”. Not it? Fix the words under Lyrics.`;
+            }
+            if (busy) {
+                this.show([], '', 'The song search is busy');
+                return 'Wait a minute, then press Search under Lyrics.';
+            }
+        }
+        const found = await tune;
+        if (mine !== this.search) return '';
+        if (found instanceof Error) return found.message;
+        if (found && isSure(found)) {
+            this.showHummed(found.filter(f => f.cost < found[0].cost * 1.2).slice(0, 3));
+            return 'Not it? Try again and sing the words.';
+        }
+        this.notSure(count >= 3 ? heard : '');
+        return found ? 'Try again with a line you know the words to.' : 'That was too short or too quiet. Try about 10 seconds.';
+    }
+
+    // Guessing six random songs helps nobody.
+    notSure(heard) {
+        this.show([], '', 'Not sure about that one');
+        this.resultsContainer.innerHTML = `
+            <div class="song-result empty-result">
+                <p>${heard ? `I heard “${escapeHTML(heard)}”. If that’s wrong, fix it under Lyrics and search again.` : 'The tune isn’t close enough to any song I know. Sing the words if you remember some, or type them under Lyrics.'}</p>
+            </div>`;
     }
 
     // Tidy each name ("Jackson Michael") and get its preview from Apple.
@@ -157,68 +192,6 @@ export class SongSearchApp {
     }
 
     // ---------- singing ----------
-
-    setupSinging() {
-        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!Recognition) {
-            this.startBtn.disabled = true;
-            this.setSingStatus('This browser can’t turn singing into words. Try Chrome or Safari, or type the line instead.');
-            return;
-        }
-
-        this.recognition = new Recognition();
-        this.recognition.lang = 'en-US';
-        this.recognition.interimResults = true;
-        this.recognition.continuous = true;
-
-        this.recognition.onresult = event => {
-            this.heard = Array.from(event.results).map(r => r[0].transcript).join(' ').trim();
-            if (this.heard) this.setSingStatus(`hearing “${this.heard}”`, 'listening');
-        };
-        this.recognition.onerror = event => {
-            this.errored = true;
-            const msg = event.error === 'not-allowed' || event.error === 'service-not-allowed'
-                ? 'Microphone is blocked. Allow it from the icon in the address bar, then try again.'
-                : event.error === 'no-speech'
-                    ? 'Didn’t catch anything. Sing or say a line a little louder.'
-                    : 'Something went wrong listening. Try again.';
-            this.setSingStatus(msg);
-            this.resetSingButtons();
-        };
-        this.recognition.onend = () => {
-            this.resetSingButtons();
-            if (this.errored) return;
-            if (this.heard) {
-                this.setSingStatus(`heard “${this.heard}”. Sing another line any time.`);
-                this.searchLyrics(this.heard);
-            } else {
-                this.setSingStatus('Didn’t catch any words. No words? Use “Hum it” instead.');
-            }
-        };
-
-        this.startBtn.addEventListener('click', () => {
-            this.heard = '';
-            this.errored = false;
-            this.startBtn.disabled = true;
-            this.stopBtn.disabled = false;
-            this.setSingStatus('listening… sing or say a line', 'listening');
-            try { this.recognition.start(); } catch (e) { /* already running */ }
-        });
-        this.stopBtn.addEventListener('click', () => {
-            this.stopBtn.disabled = true;
-            this.recognition.stop();
-        });
-    }
-
-    setSingStatus(text, state = '') {
-        this.singText.textContent = text;
-        this.singStatus.classList.toggle('is-listening', state === 'listening');
-    }
-
-    resetSingButtons() {
-        this.startBtn.disabled = false;
-        this.stopBtn.disabled = true;
-    }
 
     // ---------- song actions ----------
 
