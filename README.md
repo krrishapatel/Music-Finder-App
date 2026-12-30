@@ -1,6 +1,6 @@
 # Song Stuck in My Head
 
-A website for finding a song you can't name. Hum the tune, type or sing a line, or describe it (mood, era, genre, artist). Plain HTML, CSS and JavaScript modules, no build step.
+A website for finding a song you can't name. Sing it, hum it, type a line in English or Hindi, or describe it (mood, era, genre, artist). Plain HTML, CSS and JavaScript modules, no build step.
 
 ## Run it
 
@@ -18,44 +18,60 @@ The search logic in `src/search.js` has no DOM code, so it runs under Node's bui
 npm test
 ```
 
-## How humming works
+## How it works
 
-Your recording is analysed in the browser and never leaves the device. Only the titles of the top three matches are looked up online, to get previews.
+One button listens for words and tune at the same time. In Chrome and other recent Chromium browsers it listens in English and Hindi at once, and keeps whichever one matches a song. Other browsers with speech recognition get a language picker, and the rest go by the tune. The words are the better clue, so they're searched first. The tune decides when there are no words. When neither is close, the page says it isn't sure.
+
+### Words
+
+`src/lines.js` searches a word index that ships with the page: 6,685 Hindi songs and 1,558 English hits. For each song it holds a 16-bit code for every pair of neighbouring words. The codes can recognise a line without storing any lyrics. Rare pairs count for more than common ones. A line that contains the song's title gets a boost, and when many songs share a phrase, the better-known one comes first, going by how many people have written out its lyrics and, for some Hindi songs, Wikipedia page views.
+
+Hindi is compared by sound (`src/hindi.js`), so "kyunki", "kyonki" and "क्योंकि" are the same word.
+
+If no song in the index is a clear match, `src/lookup.js` asks Apple's free music search and checks the top results against their real lyrics from [LRCLIB](https://lrclib.net).
+
+To test the index, each song was indexed from one upload of its lyrics and searched with a random line of 5 to 11 words from another. The Hindi songs were indexed in Hindi script and searched in English letters, against 3,976 songs.
+
+| Line | Lines tested | Right song first | In the top five |
+|---|---|---|---|
+| English | 892 | 95.7% | 96.4% |
+| English, where the two uploads differ | 165 | 81.2% | 84.8% |
+| English, one word wrong | 892 | 93.4% | 95.2% |
+| Hindi, typed in English letters | 927 | 82.6% | 90.1% |
+
+### Tune
 
 1. **Listen.** `src/pitch.js` finds the pitch of your voice 100 times a second with the YIN method, then splits it into notes wherever the pitch settles somewhere new or the sound dips.
-2. **Compare.** `src/melody.js` lines the notes up with 9,949 melodies from about 8,000 songs. It compares how far the pitch moves and how the gaps between notes change, so you don't need the right key or speed, and a missed or extra note costs a little.
+2. **Compare.** `src/melody.js` lines the notes up with 23,963 melodies from about 21,000 songs, up to 2024. It compares how far the pitch moves and how the gaps between notes change, so you don't need the right key or speed, and a missed or extra note costs a little.
 3. **Look again.** The closest 100 get a slower check that lays the whole pitch line over the song at 17 speeds.
+4. **Decide.** A song is only shown when it's clearly closer than the next one.
 
-Results on 200 computer-made hums of 10 seconds, with a wrong key, a speed from 0.8 to 1.25 times the original, wobbly pitch, missed notes and room noise:
+Tested on 1,997 computer-made hums, each a different song in a random key and speed, with missed and out-of-tune notes. Each was made from a melody in the list:
 
-| Hummed from | Hums | Found first | In the top five |
-|---|---|---|---|
-| The melody stored for the song | 100 | 84% | 87% |
-| A different version of the song, with only the first one searchable | 100 | 43% | 45% |
+| | Result |
+|---|---|
+| Right song first | 84.6% |
+| Right song in the top five | 86.6% |
+| Right song shown, after the "not sure" check | 77.6% |
+| Wrong song shown | 0.3% |
+| Says "not sure" when the song isn't in the list | 95.1% |
 
-A search takes about two seconds on an Apple M4. The melodies are mostly pop and rock from before 2010.
+Hummed from a different version of the song than the one in the list, the right song came first for 23% of 142 hums. That's why the words are searched first.
 
-## How lyric search works
+The tune is matched on your device. Turning singing into words uses the browser's speech recognition, which may send the audio to Google (Chrome) or Apple (Safari).
 
-`src/lookup.js` asks Apple's free music search for the line, then reads the real lyrics of the top results from [LRCLIB](https://lrclib.net) to see which song has it. If none does, it tries each half of the line, since one wrong word can throw the first search off. If a cover wins, it looks up the best-known version of that title.
+**Description search** covers a list of 96 songs in `src/songs.js`, scored by how many of your words appear in each description, genre, tags, title and artist.
 
-Results on one line each from 100 well-known songs, once word for word and once misremembered (words changed, added or dropped at random):
+## Rebuild the data
 
-| Line | Found first | In the top five |
-|---|---|---|
-| Word for word | 87% | 89% |
-| Misremembered | 69% | 74% |
-
-**Singing** uses the browser's speech recognition (Chrome and Safari, which may send the audio to Google or Apple) to turn a line into words, then runs the same search. **Description search** covers a list of 96 songs in `src/songs.js`, scored by how many of your words appear in each description, genre, tags, title and artist.
-
-## Rebuild the melodies
-
-Download the [Clean MIDI subset](https://colinraffel.com/projects/lmd/) (234 MB), then:
+Download the [Clean MIDI subset](https://colinraffel.com/projects/lmd/) (234 MB), [Hooktheory.json.gz](https://github.com/chrisdonahue/sheetsage-data) (20 MB) and [BiMMuDa](https://github.com/madelinehamilton/BiMMuDa), then:
 
 ```bash
 node tools/build-melodies.mjs path/to/clean_midi
-node tools/measure-hum.mjs path/to/clean_midi same 25 10 201    # seeds 201, 202, 205, 206
-node tools/measure-hum.mjs path/to/clean_midi other 25 10 203   # seeds 203, 204, 207, 208
+node tools/add-melodies.mjs path/to/Hooktheory.json.gz path/to/bimmuda
+node tools/build-lines.mjs hindi path/to/hindi.jsonl path/to/views.json
+node tools/build-lines.mjs english path/to/english.jsonl
+node tools/measure-sure.mjs 2000 0 4    # parts 0 to 3
 ```
 
 ## Files
@@ -64,18 +80,26 @@ node tools/measure-hum.mjs path/to/clean_midi other 25 10 203   # seeds 203, 204
 index.html
 assets/css/
 src/main.js               # Entry point
-src/ui.js                 # Inputs, singing, result cards
-src/hum.js                # Records the microphone (recorder.js, hum-worker.js)
+src/ui.js                 # Inputs and result cards
+src/hum.js                # Listens for words and tune (recorder.js, hum-worker.js)
 src/pitch.js              # Sound to notes
 src/melody.js             # Finds the closest melodies
+src/lines.js              # Finds a line in the word index
+src/hindi.js              # Compares Hindi by sound
 src/lookup.js             # Lyric search
 src/search.js             # Description search and word matching
 src/songs.js              # The 96 described songs
-data/                     # Melodies, 2.2 MB
+data/                     # Melodies and word index
 tools/                    # Builds and measures the melodies
 test/                     # node --test suites
 ```
 
 ## Credit
 
-Melodies come from The Lakh MIDI Dataset v0.1 by Colin Raffel (CC BY 4.0), made for *Learning-Based Methods for Comparing Sequences, with Applications to Audio-to-MIDI Alignment and Matching*, PhD thesis, 2016. They were shortened to one melody line per version.
+Melodies come from:
+
+- The Lakh MIDI Dataset v0.1 by Colin Raffel (CC BY 4.0), made for *Learning-Based Methods for Comparing Sequences, with Applications to Audio-to-MIDI Alignment and Matching*, PhD thesis, 2016.
+- Hooktheory's TheoryTab contributors, through the Sheet Sage dataset by Chris Donahue, John Thickstun and Percy Liang (CC BY-NC-SA 3.0).
+- BiMMuDa, the Billboard Melodic Music Dataset by Madeline Hamilton and others (CC BY 4.0).
+
+They were shortened to one melody line per version. `data/melodies.*` is shared under CC BY-NC-SA 3.0, for non-commercial use.
